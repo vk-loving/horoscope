@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Астрогид</title>
+  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+  <style>
+    :root { --bg: #0f111a; --card: #191d2e; --accent: #7c5cff; --gold: #f5b942; --text: #f2f4f8; --muted: #9aa3b8; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px 16px 84px; line-height: 1.5; }
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .header h1 { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .badge { background: rgba(124, 92, 255, 0.2); color: #b7a6ff; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+    .card { background: var(--card); border-radius: 18px; padding: 18px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+    .hero { background: linear-gradient(135deg, #231d4b 0%, #161a2b 100%); display: flex; align-items: center; gap: 16px; }
+    .zodiac-art { width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle, rgba(124,92,255,0.35), transparent 70%); display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid rgba(245,185,66,0.35); }
+    select { width: 100%; background: #23283d; color: var(--text); border: 1px solid rgba(255,255,255,0.12); padding: 10px 12px; border-radius: 12px; font-size: 15px; margin-top: 8px; outline: none; }
+    .grid-3 { display: grid; gap: 12px; margin-top: 14px; }
+    .sub-box { background: rgba(255,255,255,0.03); padding: 12px 14px; border-radius: 12px; border-left: 3px solid var(--accent); }
+    .sub-box h3 { font-size: 14px; color: var(--gold); margin-bottom: 4px; }
+    .sub-box p { font-size: 13px; color: var(--muted); }
+    .btn { width: 100%; background: var(--accent); color: #fff; border: none; padding: 12px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 14px; transition: 0.2s; }
+    .btn:active { transform: scale(0.98); }
+    .btn-outline { background: transparent; border: 1px solid rgba(255,255,255,0.18); color: var(--text); }
+    .compat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+    .score-ring { text-align: center; padding: 16px; background: radial-gradient(circle, rgba(245,185,66,0.14), transparent 70%); border-radius: 14px; margin: 10px 0; }
+    .score-num { font-size: 36px; font-weight: 800; color: var(--gold); }
+    .tarot-card { width: 160px; height: 240px; margin: 16px auto; border-radius: 16px; background: linear-gradient(145deg, #2c2159, #151829); border: 2px solid var(--gold); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 14px; cursor: pointer; transition: transform 0.4s; box-shadow: 0 10px 30px rgba(245,185,66,0.18); }
+    .tarot-card:hover { transform: translateY(-4px); }
+    .tab-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #141724; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-around; padding: 10px 0; z-index: 10; }
+    .tab-btn { background: none; border: none; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+    .tab-btn.active { color: var(--gold); font-weight: 600; }
+    .section { display: none; }
+    .section.active { display: block; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#f5b942" stroke-width="2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M12 8l2 4-2 4-2-4 2-4z" fill="#7c5cff"/></svg>
+      Астрогид
+    </h1>
+    <span class="badge" id="todayDate">Прогноз на день</span>
+  </div>
+
+  <!-- ВКЛАДКА 1: ГОРОСКОП -->
+  <div id="sec-horoscope" class="section active">
+    <div class="card hero">
+      <div class="zodiac-art" id="zodiacSvg"></div>
+      <div style="flex:1">
+        <div style="font-size:12px; color:var(--muted)">Выберите ваш знак</div>
+        <select id="signSelect"></select>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="horoTitle" style="font-size:17px; margin-bottom:6px;">Общий настрой</h2>
+      <p id="horoMain" style="font-size:14px; color:#d6dbea;"></p>
+
+      <div class="grid-3">
+        <div class="sub-box">
+          <h3>Личная жизнь</h3>
+          <p id="horoLove"></p>
+        </div>
+        <div class="sub-box">
+          <h3>Дела и финансы</h3>
+          <p id="horoWork"></p>
+        </div>
+        <div class="sub-box">
+          <h3>Удачный момент и число</h3>
+          <p id="horoLuck"></p>
+        </div>
+      </div>
+
+      <button class="btn btn-outline" onclick="shareStory('Мой прогноз в Астрогид')">Поделиться прогнозом в истории</button>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 2: СОВМЕСТИМОСТЬ -->
+  <div id="sec-compat" class="section">
+    <div class="card">
+      <h2 style="font-size:17px;">Гармония двух знаков</h2>
+      <p style="font-size:13px; color:var(--muted); margin-top:4px;">Узнайте, как складывается союз в общении и общих делах.</p>
+
+      <div class="compat-row">
+        <div>
+          <label style="font-size:12px; color:var(--muted);">Первый знак</label>
+          <select id="compA"></select>
+        </div>
+        <div>
+          <label style="font-size:12px; color:var(--muted);">Второй знак</label>
+          <select id="compB"></select>
+        </div>
+      </div>
+
+      <div class="score-ring">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none" style="margin-bottom:4px;"><circle cx="19" cy="24" r="11" stroke="#7c5cff" stroke-width="2.5"/><circle cx="29" cy="24" r="11" stroke="#f5b942" stroke-width="2.5"/></svg>
+        <div class="score-num" id="compScore">85%</div>
+        <div id="compPairTitle" style="font-weight:600; font-size:15px;"></div>
+      </div>
+
+      <div class="grid-3">
+        <div class="sub-box"><h3>В паре</h3><p id="compLoveText"></p></div>
+        <div class="sub-box"><h3>В работе</h3><p id="compWorkText"></p></div>
+        <div class="sub-box"><h3>Подсказка</h3><p id="compTipText"></p></div>
+      </div>
+
+      <button class="btn btn-outline" onclick="shareStory('Наша совместимость')">Поделиться результатом в истории</button>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 3: КАРТА ДНЯ -->
+  <div id="sec-tarot" class="section">
+    <div class="card" style="text-align:center;">
+      <h2 style="font-size:17px;">Карта дня</h2>
+      <p style="font-size:13px; color:var(--muted); margin-top:4px;">Подумайте о важном вопросе и нажмите на карту.</p>
+
+      <div class="tarot-card" id="tarotCard" onclick="revealTarot()">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="24" stroke="#f5b942" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <polygon points="32,12 37,26 52,26 40,35 44,49 32,40 20,49 24,35 12,26 27,26" stroke="#f5b942" stroke-width="1.5" fill="rgba(245,185,66,0.15)"/>
+        </svg>
+        <div id="tarotLabel" style="margin-top:12px; font-weight:600; color:var(--gold); font-size:14px;">Открыть карту</div>
+      </div>
+
+      <div id="tarotDetails" style="display:none; text-align:left;" class="grid-3">
+        <div class="sub-box"><h3 id="tarotName"></h3><p id="tarotMeaning"></p></div>
+        <div class="sub-box"><h3>Совет дня</h3><p id="tarotAdvice"></p></div>
+      </div>
+
+      <button class="btn btn-outline" onclick="shareStory('Моя карта дня')">Поделиться картой в истории</button>
+    </div>
+  </div>
+
+  <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('horoscope', this)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
+      Гороскоп
+    </button>
+    <button class="tab-btn" onclick="switchTab('compat', this)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      Совместимость
+    </button>
+    <button class="tab-btn" onclick="switchTab('tarot', this)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+      Карта дня
+    </button>
+  </div>
+
+  <script>
+    const signs = [
+      { id: 'aries', name: 'Овен', el: 'Огонь', sym: '♈', main: 'День принесет прилив энергии для смелых шагов. Не откладывайте идеи, которые давно ждали старта.', love: 'Искренний разговор укрепит доверие и снимет недопонимание.', work: 'Хороший момент проявить инициативу и закрыть сложную задачу.', luck: 'Число дня: 7. Удачное время — первая половина дня.' },
+      { id: 'taurus', name: 'Телец', el: 'Земля', sym: '♉', main: 'Спокойный ритм поможет принять взвешенные решения без суеты и лишних трат.', love: 'Уделите вечер уютному отдыху и близким людям.', work: 'Практичный подход позволит навести порядок в бюджете и планах.', luck: 'Число дня: 4. Удачное время — после 16:00.' },
+      { id: 'gemini', name: 'Близнецы', el: 'Воздух', sym: '♊', main: 'Новые знакомства и неожиданные новости откроют интересные перспективы.', love: 'Легкость в общении сделает вас центром внимания.', work: 'Удачны переговоры, переписка и обмен свежими идеями.', luck: 'Число дня: 5. Удачное время — обеденные часы.' },
+      { id: 'cancer', name: 'Рак', el: 'Вода', sym: '♋', main: 'Интуиция сегодня работает особенно точно — прислушайтесь к внутреннему голосу.', love: 'Теплая поддержка со стороны близких подарит чувство гармонии.', work: 'Сосредоточьтесь на привычных делах и не берите лишнюю нагрузку.', luck: 'Число дня: 2. Удачное время — вечер.' },
+      { id: 'leo', name: 'Лев', el: 'Огонь', sym: '♌', main: 'Отличный день, чтобы заявить о своих талантах и вдохновить окружающих.', love: 'Романтический жест или комплимент создадут яркое настроение.', work: 'Лидерские качества помогут объединить команду вокруг общей цели.', luck: 'Число дня: 1. Удачное время — полдень.' },
+      { id: 'virgo', name: 'Дева', el: 'Земля', sym: '♍', main: 'Внимание к деталям убережет от ошибок и поможет быстро разобраться с рутиной.', love: 'Забота в мелочах окажется важнее громких слов.', work: 'Подходящий момент для планирования, расчетов и обучения.', luck: 'Число дня: 6. Удачное время — утро.' },
+      { id: 'libra', name: 'Весы', el: 'Воздух', sym: '♎', main: 'День благоприятен для поиска баланса, творчества и красивых решений.', love: 'Гармония в диалоге поможет легко договориться об общих планах.', work: 'Совместные проекты принесут больше пользы, чем работа в одиночку.', luck: 'Число дня: 8. Удачное время — вторая половина дня.' },
+      { id: 'scorpio', name: 'Скорпион', el: 'Вода', sym: '♏', main: 'Решительность и глубина взгляда помогут увидеть суть любой ситуации.', love: 'Честность с собой и партнером выведет отношения на новый уровень.', work: 'Удачно решаются вопросы, требующие концентрации и выдержки.', luck: 'Число дня: 9. Удачное время — поздний вечер.' },
+      { id: 'sagittarius', name: 'Стрелец', el: 'Огонь', sym: '♐', main: 'Тяга к новым впечатлениям подскажет нестандартный выход из привычных рамок.', love: 'Совместная прогулка или поездка освежат чувства.', work: 'Хороший день для расширения кругозора и стратегических идей.', luck: 'Число дня: 3. Удачное время — 14:00–17:00.' },
+      { id: 'capricorn', name: 'Козерог', el: 'Земля', sym: '♑', main: 'Последовательность и дисциплина принесут ощутимый и надежный результат.', love: 'Стабильность и надежность станут главной опорой в отношениях.', work: 'Отличный момент для укрепления позиций и долгосрочных шагов.', luck: 'Число дня: 10. Удачное время — утренние часы.' },
+      { id: 'aquarius', name: 'Водолей', el: 'Воздух', sym: '♒', main: 'Оригинальные мысли помогут по-новому взглянуть на давнюю задачу.', love: 'Дружеская открытость сделает общение легким и вдохновляющим.', work: 'Не бойтесь предлагать смелые и технологичные решения.', luck: 'Число дня: 11. Удачное время — после 18:00.' },
+      { id: 'pisces', name: 'Рыбы', el: 'Вода', sym: '♓', main: 'Творческое настроение и чуткость помогут мягко обойти любые острые углы.', love: 'Душевная близость и доверие наполнят день теплом.', work: 'Доверьтесь воображению при поиске нестандартных подходов.', luck: 'Число дня: 12. Удачное время — закатные часы.' }
+    ];
+
+    const tarotDeck = [
+      { name: 'Аркан XIX — Солнце', meaning: 'Ясность, радость и заслуженный успех в начатых делах.', advice: 'Действуйте открыто и делитесь позитивом с окружающими.' },
+      { name: 'Аркан XVII — Звезда', meaning: 'Вдохновение, надежда и верное направление на будущее.', advice: 'Верьте в свою мечту и двигайтесь вперед шаг за шагом.' },
+      { name: 'Аркан I — Маг', meaning: 'У вас есть все ресурсы и навыки, чтобы управлять ситуацией.', advice: 'Проявите инициативу — первый шаг зависит только от вас.' },
+      { name: 'Аркан X — Колесо Фортуны', meaning: 'Приятные перемены и удачное стечение обстоятельств.', advice: 'Будьте готовы вовремя поймать новую возможность.' }
+    ];
+
+    if (window.vkBridge) {
+      vkBridge.send('VKWebAppInit').catch(() => {});
+    }
+
+    const signSelect = document.getElementById('signSelect');
+    const compA = document.getElementById('compA');
+    const compB = document.getElementById('compB');
+
+    signs.forEach((s, idx) => {
+      signSelect.add(new Option(`${s.sym} ${s.name}`, idx));
+      compA.add(new Option(`${s.sym} ${s.name}`, idx));
+      compB.add(new Option(`${s.sym} ${s.name}`, idx));
+    });
+    compB.selectedIndex = 4;
+
+    function renderHoroscope() {
+      const s = signs[signSelect.value];
+      document.getElementById('horoTitle').textContent = `Прогноз: ${s.name} (${s.el})`;
+      document.getElementById('horoMain').textContent = s.main;
+      document.getElementById('horoLove').textContent = s.love;
+      document.getElementById('horoWork').textContent = s.work;
+      document.getElementById('horoLuck').textContent = s.luck;
+      document.getElementById('zodiacSvg').innerHTML = `<svg width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="#f5b942" stroke-width="1.5" stroke-dasharray="3 3"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="24" fill="#f5b942">${s.sym}</text></svg>`;
+    }
+
+    function renderCompat() {
+      const a = signs[compA.value];
+      const b = signs[compB.value];
+      const sameEl = a.el === b.el;
+      const score = a.id === b.id ? 92 : (sameEl ? 88 : 76 + ((Number(compA.value) + Number(compB.value)) % 15));
+      document.getElementById('compScore').textContent = `${score}%`;
+      document.getElementById('compPairTitle').textContent = `${a.name} и ${b.name}`;
+      document.getElementById('compLoveText').textContent = sameEl ? 'Общая стихия помогает понимать друг друга с полуслова.' : 'Разные темпераменты дополняют пару, если уважать границы.';
+      document.getElementById('compWorkText').textContent = 'Четкое распределение ролей позволит быстро прийти к результату.';
+      document.getElementById('compTipText').textContent = 'Чаще обсуждайте общие цели и поддерживайте идеи друг друга.';
+    }
+
+    function revealTarot() {
+      const card = tarotDeck[Math.floor(Math.random() * tarotDeck.length)];
+      document.getElementById('tarotLabel').textContent = card.name;
+      document.getElementById('tarotName').textContent = card.name;
+      document.getElementById('tarotMeaning').textContent = card.meaning;
+      document.getElementById('tarotAdvice').textContent = card.advice;
+      document.getElementById('tarotDetails').style.display = 'grid';
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById(`sec-${name}`).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function shareStory(title) {
+      if (window.vkBridge) {
+        vkBridge.send('VKWebAppShowStoryBox', {
+          background_type: 'image',
+          url: 'https://vk-loving.github.io/horoscope/',
+          attachment: { text: 'open', type: 'url', url: 'https://vk.com/app54915620' }
+        }).catch(() => alert('Откройте приложение внутри ВКонтакте, чтобы поделиться в истории.'));
+      }
+    }
+
+    signSelect.addEventListener('change', renderHoroscope);
+    compA.addEventListener('change', renderCompat);
+    compB.addEventListener('change', renderCompat);
+    renderHoroscope();
+    renderCompat();
+  </script>
+</body>
+</html>
